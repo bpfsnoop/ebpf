@@ -261,7 +261,10 @@ const (
 	BPF_TRACE_KPROBE_SESSION           AttachType = 56
 	BPF_TRACE_UPROBE_SESSION           AttachType = 57
 	BPF_TRACE_FSESSION                 AttachType = 58
-	__MAX_BPF_ATTACH_TYPE              AttachType = 59
+	BPF_TRACE_FENTRY_MULTI             AttachType = 59
+	BPF_TRACE_FEXIT_MULTI              AttachType = 60
+	BPF_TRACE_FSESSION_MULTI           AttachType = 61
+	__MAX_BPF_ATTACH_TYPE              AttachType = 62
 )
 
 type Cmd uint32
@@ -554,7 +557,8 @@ const (
 	BPF_LINK_TYPE_UPROBE_MULTI   LinkType = 12
 	BPF_LINK_TYPE_NETKIT         LinkType = 13
 	BPF_LINK_TYPE_SOCKMAP        LinkType = 14
-	__MAX_BPF_LINK_TYPE          LinkType = 15
+	BPF_LINK_TYPE_TRACING_MULTI  LinkType = 15
+	__MAX_BPF_LINK_TYPE          LinkType = 16
 )
 
 type MapType uint32
