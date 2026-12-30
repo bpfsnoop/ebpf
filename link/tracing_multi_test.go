@@ -4,6 +4,7 @@ package link
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/cilium/ebpf"
@@ -80,6 +81,33 @@ func TestTracingMulti(t *testing.T) {
 			testLink(t, link, prog)
 		})
 	}
+}
+
+func TestTracingMultiModule(t *testing.T) {
+	testutils.SkipIfNotSupported(t, features.HaveBPFLinkTracingMulti())
+
+	spec, err := btf.LoadKernelModuleSpec("bridge")
+	if errors.Is(err, os.ErrNotExist) {
+		t.Skip("bridge module BTF unavailable")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := spec.FuncIDs([]string{"br_dev_xmit", "br_forward"}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prog := mustLoadProgram(t, ebpf.Tracing, ebpf.AttachTraceFEntryMulti, "bridge:")
+	l, err := AttachTracingMulti(TracingMultiOptions{
+		Program:    prog,
+		AttachType: ebpf.AttachTraceFEntryMulti,
+		BTFIDs:     ids,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Close()
 }
 
 func TestTracingMultiInput(t *testing.T) {

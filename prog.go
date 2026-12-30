@@ -130,7 +130,9 @@ type ProgramSpec struct {
 	AttachType AttachType
 
 	// Name of a kernel data structure or function to attach to. Its
-	// interpretation depends on Type and AttachType.
+	// interpretation depends on Type and AttachType. For tracing_multi,
+	// a "module:" prefix selects the module BTF at load time. Function
+	// IDs are supplied separately when creating the link.
 	AttachTo string
 
 	// The program to attach to. Must be provided manually.
@@ -1194,6 +1196,20 @@ func findProgramTargetInKernel(name string, progType ProgramType, attachType Att
 		typeName = "bpf_iter_" + name
 		featureName = name + " iterator"
 		target = (*btf.Func)(nil)
+	case match{Tracing, AttachTraceFEntryMulti}, match{Tracing, AttachTraceFExitMulti}, match{Tracing, AttachTraceFSessionMulti}:
+		// Like libbpf, use vmlinux unless the target has a module prefix.
+		moduleName, _, ok := strings.Cut(name, ":")
+		if !ok {
+			return nil, 0, nil
+		}
+		module, err := btf.FindHandle(func(info *btf.HandleInfo) bool {
+			return info.IsModule() && info.Name == moduleName
+		})
+		if err != nil {
+			return nil, 0, fmt.Errorf("find BTF for module %q: %w", moduleName, err)
+		}
+		// The kernel requires attach_btf_id to be zero for tracing_multi.
+		return module, 0, nil
 	case match{Tracing, AttachTraceFEntry}:
 		typeName = name
 		featureName = fmt.Sprintf("fentry %s", name)
