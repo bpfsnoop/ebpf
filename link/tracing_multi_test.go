@@ -5,6 +5,8 @@ package link
 import (
 	"errors"
 	"os"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/cilium/ebpf"
@@ -108,6 +110,31 @@ func TestTracingMultiModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.Close()
+}
+
+func TestTracingMultiDuplicateID(t *testing.T) {
+	testutils.SkipIfNotSupported(t, features.HaveBPFLinkTracingMulti())
+	ids := mustKernelFuncBTFIDs(t, []string{"bpf_fentry_test1"})
+	prog := mustLoadProgram(t, ebpf.Tracing, ebpf.AttachTraceFEntryMulti, "")
+	l, err := AttachTracingMulti(TracingMultiOptions{
+		Program: prog, AttachType: ebpf.AttachTraceFEntryMulti,
+		BTFIDs: []btf.TypeID{ids[0], ids[0]},
+	})
+	if err == nil {
+		l.Close()
+		t.Fatal("attached duplicate BTF IDs")
+	}
+	if !errors.Is(err, syscall.EINVAL) {
+		t.Fatalf("expected EINVAL, got %v", err)
+	}
+	var ve *ebpf.VerifierError
+	if !errors.As(err, &ve) {
+		testutils.SkipOnOldKernel(t, "7.5", "tracing_multi link logs")
+		t.Fatalf("missing link log: %v", err)
+	}
+	if !strings.Contains(err.Error(), "tracing_multi.ids") {
+		t.Fatalf("missing duplicate ID diagnostic: %+v", err)
+	}
 }
 
 func TestTracingMultiInput(t *testing.T) {

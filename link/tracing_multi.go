@@ -10,6 +10,7 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/btf"
 	"github.com/cilium/ebpf/features"
+	"github.com/cilium/ebpf/internal"
 	"github.com/cilium/ebpf/internal/sys"
 	"github.com/cilium/ebpf/internal/unix"
 )
@@ -79,8 +80,8 @@ func AttachTracingMulti(opts TracingMultiOptions) (Link, error) {
 		attr.Cookies = sys.SlicePointer(opts.Cookies)
 	}
 
+	defer runtime.KeepAlive(opts.Program)
 	fd, err := sys.LinkCreateTracingMulti(attr)
-	runtime.KeepAlive(opts.Program)
 	if err == nil {
 		return &tracingMulti{RawLink{fd, ""}}, nil
 	}
@@ -88,6 +89,15 @@ func AttachTracingMulti(opts TracingMultiOptions) (Link, error) {
 	if featureErr := features.HaveBPFLinkTracingMulti(); featureErr != nil {
 		return nil, featureErr
 	}
+	// Retry only failed attaches. Older kernels reject BPF_COMMON_ATTRS
+	// with EINVAL, so retain the original error when there is no log.
+	log := make([]byte, 4096)
+	if fd, logErr := sys.LinkCreateTracingMultiWithLog(attr, log); logErr == nil {
+		return &tracingMulti{RawLink{fd, ""}}, nil
+	} else if log[0] != 0 && errors.Is(logErr, err) {
+		return nil, internal.ErrorWithLog("create tracing_multi link", err, log)
+	}
+
 	if errors.Is(err, unix.EINVAL) {
 		return nil, fmt.Errorf("%w (invalid BTF ID or program attach type not %s?)", err, opts.AttachType)
 	}

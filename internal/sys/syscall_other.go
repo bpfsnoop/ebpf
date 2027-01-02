@@ -67,6 +67,27 @@ func BPF(cmd Cmd, attr unsafe.Pointer, size uintptr) (uintptr, error) {
 	}
 }
 
+// LinkCreateTracingMultiWithLog requests diagnostics via bpf_common_attr.
+func LinkCreateTracingMultiWithLog(attr *LinkCreateTracingMultiAttr, log []byte) (*FD, error) {
+	const bpfCommonAttrs = 1 << 16
+	common := struct {
+		LogBuf      TypedPointer[byte]
+		LogSize     uint32
+		LogLevel    uint32
+		LogTrueSize uint32
+	}{LogBuf: SlicePointer(log), LogSize: uint32(len(log)), LogLevel: 1}
+
+	fd, _, errno := unix.Syscall6(unix.SYS_BPF, uintptr(BPF_LINK_CREATE|bpfCommonAttrs),
+		uintptr(unsafe.Pointer(attr)), unsafe.Sizeof(*attr),
+		uintptr(unsafe.Pointer(&common)), unsafe.Offsetof(common.LogTrueSize)+unsafe.Sizeof(common.LogTrueSize), 0)
+	runtime.KeepAlive(attr)
+	runtime.KeepAlive(&common)
+	if errno != 0 {
+		return nil, wrappedErrno{errno}
+	}
+	return NewFD(int(fd))
+}
+
 // ObjGetTyped wraps [ObjGet] with a readlink call to extract the type of the
 // underlying bpf object.
 func ObjGetTyped(attr *ObjGetAttr) (*FD, ObjType, error) {

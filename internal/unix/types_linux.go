@@ -107,6 +107,10 @@ func Syscall(trap, a1, a2, a3 uintptr) (r1, r2 uintptr, err syscall.Errno) {
 	return linux.Syscall(trap, a1, a2, a3)
 }
 
+func Syscall6(trap, a1, a2, a3, a4, a5, a6 uintptr) (r1, r2 uintptr, err syscall.Errno) {
+	return linux.Syscall6(trap, a1, a2, a3, a4, a5, a6)
+}
+
 func PthreadSigmask(how int, set, oldset *Sigset_t) error {
 	return linux.PthreadSigmask(how, set, oldset)
 }
